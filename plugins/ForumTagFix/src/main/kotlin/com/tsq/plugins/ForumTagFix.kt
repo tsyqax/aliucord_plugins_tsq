@@ -65,6 +65,7 @@ class ForumTagFix: Plugin() {
 	private var isSendingManually: Boolean = false
 	private var sBonmun: String? = null
 	private var sName: String? = null
+	private var beforeChannel: Long? = null
 	
 	init {
 		settingsTab = SettingsTab(PSettings::class.java, SettingsTab.Type.PAGE).withArgs(settings)
@@ -82,25 +83,19 @@ class ForumTagFix: Plugin() {
 			
 			var threadInput = TextInput(ctx, "Tag Change Label", "Label in context menu")
 			threadInput.getEditText().setText(settings.getString("change_tag", "Change Tags"))
-			
-			var threadDisplay = TextInput(ctx, "Tag Select Label", "Label in thread writing view")
-			threadDisplay.getEditText().setText(settings.getString("select_tag", "Select Tags"))
 
 			var saveButton = Button(ctx)
 			saveButton.text = "Save Settings"
 			
 			saveButton.setOnClickListener{v ->
 				val threadVal = threadInput.getEditText().getText().toString().trim();
-				val threadVal2 = threadDisplay.getEditText().getText().toString().trim();
 
 				settings.setString("change_tag", if (threadVal.isEmpty()) "Change Tags" else threadVal)
-				settings.setString("select_tag", if (threadVal.isEmpty()) "Select Tags" else threadVal2)
 
 				Utils.promptRestart()
 			}
 
 			layout.addView(threadInput)
-			layout.addView(threadDisplay)
 			layout.addView(saveButton)
 		}
 	}
@@ -115,7 +110,6 @@ class ForumTagFix: Plugin() {
 		Utils.tintToTheme(changeIcon)
 
 		val changeTagText = settings.getString("change_tag", "Change Tags")
-		val selectTagText = settings.getString("select_tag", "Select Tags")
 		
 		// [1] UI Trigger
 		//val createForumMethod by lazy { ForumPostCreateManager::class.java.getDeclaredMethod("createForumPostWithMessage", Context::class.java, MessageManager::class.java, Long::class.javaPrimitiveType, Int::class.javaPrimitiveType, String::class.java, StoreThreadDraft.ThreadDraftState::class.java, MessageManager.AttachmentsRequest::class.java, Function2::class.java, Function2::class.java) }
@@ -251,6 +245,12 @@ class ForumTagFix: Plugin() {
 				}
 			}
 		})
+		
+		val bindingField by lazy {
+			WidgetChatListAdapterItemThreadDraftForm::class.java.getDeclaredField("binding").apply {
+				isAccessible = true
+			}
+		}
 
 		// indicator
 		val chatThreadMethod = WidgetChatListAdapterItemThreadDraftForm::class.java.getDeclaredMethod("onConfigure", Int::class.javaPrimitiveType, ChatListEntry::class.java)
@@ -268,9 +268,7 @@ class ForumTagFix: Plugin() {
 				val wrapper = ChannelWrapper(rawChannel)
 				//if (wrapper.type != 15 && wrapper.type != 16) return@Hook
 				
-				var bindingField = form::class.java.getDeclaredField("binding")
-				bindingField.isAccessible = true
-				var binding = bindingField.get(form) as WidgetChatListAdapterItemThreadDraftFormBinding
+				val binding = bindingField.get(form) as WidgetChatListAdapterItemThreadDraftFormBinding
 
 				val itemView = form.itemView
 				
@@ -285,27 +283,39 @@ class ForumTagFix: Plugin() {
 						if (indicatorView != null) root.removeView(indicatorView)
 						return@Hook
 					}
-					
-					selectedTagIds.clear()
 
-					if (indicatorView == null) {
+					if (indicatorView == null) {					
 						// before: UiKit_TextView_Subtext
 						indicatorView = TextView(itemView.context, null, 0, R.i.UiKit_Settings_Text).apply { 
 							tag = viewTag
-							text = selectTagText
+							text = "Select Tags"
 							paintFlags = paintFlags or Paint.UNDERLINE_TEXT_FLAG
 							
 							setPadding(0, DimenUtils.dpToPx(10), 0, 0)
 							
 							isClickable = true
 							val outValue = android.util.TypedValue()
+							
+							addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+								override fun onViewAttachedToWindow(v: View) {}
+
+								override fun onViewDetachedFromWindow(v: View) {
+									selectedTagIds.clear()
+								}
+							})
 						}
 						root.addView(indicatorView)
+					} else {
+						if (selectedTagIds.size == 0) {
+							indicatorView.text = "Select Tags"
+						} else {
+							indicatorView.text = "Tags: ${selectedTagIds.size} selected"
+						}
 					}
-
+					
 					indicatorView.setOnClickListener {
-						val sheet = TagPickerSheet(availableTags.toMutableList(), selectedTagIds, Runnable {})
-						
+						val sheet = TagPickerSheet(indicatorView, availableTags.toMutableList(), selectedTagIds, Runnable {})
+							
 						try {
 							val activity = itemView.context as? FragmentActivity
 							val fragmentManager = activity?.supportFragmentManager
@@ -317,6 +327,7 @@ class ForumTagFix: Plugin() {
 							logger.error("SheetShowError", e)
 						}
 					}
+					
 				}
 			} catch (e: Exception) {
 				logger.error("Indicator", e)
