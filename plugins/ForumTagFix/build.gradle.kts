@@ -1,10 +1,15 @@
-version = "1.3.2" // Plugin version. Increment this to trigger an update
+version = "1.3.3" // Plugin version. Increment this to trigger an update
 description = "Fix issues with Tags on ForumTag" // Plugin description that will be shown to user
 
 aliucord {
     // Changelog of your plugin
     changelog.set(
         """
+        # 1.3.3
+        * Fix not closing actions
+        * Fix tag reset bug on changing title
+        * Add indicator for selected tags count
+
         # 1.3.2
         * Make better tagSheet renewal
         * Fix padding of tagPickerSheet
