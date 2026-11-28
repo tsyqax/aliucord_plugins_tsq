@@ -28,10 +28,14 @@ import com.lytefast.flexinput.R
 
 // Thanks to 'Loomis' for the better UI
 class TagPickerSheet(private val tags: MutableList<ForumTag>, private val selectedTagIds: MutableList<Long>, private var apl_tags: MutableList<Long>?, private val onComplete: Runnable) : BottomSheet() {
-	
-	// minor
-	constructor(tags: MutableList<ForumTag>, selectedTagIds: MutableList<Long>, onComplete: Runnable) : this(tags, selectedTagIds, null, onComplete)
-	
+
+    private var views: TextView? = null
+
+    constructor(tags: MutableList<ForumTag>, selectedTagIds: MutableList<Long>, onComplete: Runnable) : this(tags, selectedTagIds, null, onComplete)
+    constructor(view: TextView, tags: MutableList<ForumTag>, selectedTagIds: MutableList<Long>, onComplete: Runnable) : this(tags, selectedTagIds, null, onComplete) {
+        this.views = view
+    }
+
 	private fun closePage() {
 		Utils.mainThread.post {
 			try {
@@ -59,7 +63,7 @@ class TagPickerSheet(private val tags: MutableList<ForumTag>, private val select
 		}
 
 		val title = TextView(context, null, 0, R.i.UiKit_Settings_Text).apply {
-			text = "Select Tags"
+			text = "Tag List"
 			setTextSize(TypedValue.COMPLEX_UNIT_PX, 1.2f * textSize)
 			setTypeface(null, Typeface.BOLD)
 			setPadding(0, 0, 0, p)
@@ -108,6 +112,11 @@ class TagPickerSheet(private val tags: MutableList<ForumTag>, private val select
 			setOnClickListener {
 				selectedTagIds.clear()
 				selectedTagIds.addAll(selectedSet)
+				val selSize = selectedTagIds.size
+				if (selSize > 0)
+					views?.text = "Tags: ${selectedTagIds.size} selected"
+				else
+					views?.text = "Select Tags"
 				onComplete.run()
 				closePage()
 			}
