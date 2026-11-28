@@ -210,6 +210,7 @@ class ForumTagFix: Plugin() {
 							try {
 								// refered from EditWebooks by c10udburst-discord
 								val response = Http.Request.newDiscordRequest("/channels/${willDelete.k()}", "PATCH").executeWithJson(requestBody)
+								actions.dismiss()
 								//logger.info("res: " + response.text())
 
 							} catch (e: Exception) {
@@ -227,6 +228,7 @@ class ForumTagFix: Plugin() {
 
 								Utils.showToast(msg)
 								logger.error("ChangeThread", e)
+								actions.dismiss()
 							}
 						}
 
