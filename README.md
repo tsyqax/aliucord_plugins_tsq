@@ -4,7 +4,7 @@ And... It is really bad to just make something and not release it.
 
 ## NOTE
 - Some plugins may contain bugs; if so, please create an issue.
-- I will **not** maintain the plugins included in Fixes before specific reason.
+- I will **not** maintain the plugins included in Fixes without specific reason.
 
 ## LIST
 - [FriendFix](https://github.com/tsyqax/aliucord_plugins_tsq/raw/builds/FriendFix.zip): Fix issue when adding friend with new username style
