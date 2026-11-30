@@ -1,8 +1,8 @@
-# Deprecated, Some part only
+# Aliucord Plugins Tsq
 This try to fix parts not covered by the official code.  
 
 ## Why you not maintain plugins included 'Fixes'?
-The reason is simple: that plugin is more famous, better known, and more widely used.  
+The reason is simple: that plugin is more famous, better known, maybe better, and more widely used.  
 So, even if I were to create a truly excellent plugin, it would have no chance of being discovered—rendering it effectively meaningless.  
 I will keep this repository unarchived for the sake of the "small" users who still use my other plugins not included Fixes.  
 
