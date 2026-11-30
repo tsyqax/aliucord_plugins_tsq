@@ -1,10 +1,14 @@
-# Aliucord Plugins Tsq
+# Deprecated, Some part only
 This try to fix parts not covered by the official code.  
-And... It is really bad to just make something and not release it.  
+
+## Why you not maintain plugins included 'Fixes'?
+The reason is simple: that plugin is more famous, better known, and more widely used.  
+So, even if I were to create a truly excellent plugin, it would have no chance of being discovered—rendering it effectively meaningless.  
+I will keep this repository unarchived for the sake of the "small" users who still use my other plugins not included Fixes.  
 
 ## NOTE
 - Some plugins may contain bugs; if so, please create an issue.
-- I will **not** maintain the plugins included in Fixes without specific reason.
+- **YOU DID NOT NOTICE TO ME WHEN PLUGINS ARE BUGGY**
 
 ## LIST
 - [FriendFix](https://github.com/tsyqax/aliucord_plugins_tsq/raw/builds/FriendFix.zip): Fix issue when adding friend with new username style
@@ -105,8 +109,3 @@ But ImageCodec aims to support as many image extensions as possible.
 (Ex/ heic/heif, bmp, jfif, apng, etc.)  
 So, in fact, ImageCodec is practically the same as having HeicFix built-in.  
 It was also made based on HeicFix.
-
-### Why you not maintain plugins included Fixes?
-The reason is simple: that plugin is more famous, better known, and more widely used.  
-So, even if I were to create a truly excellent plugin, it would have no chance of being discovered—rendering it effectively meaningless.  
-I will keep this repository unarchived for the sake of the "small" users who still use my other plugins not included Fixes.
