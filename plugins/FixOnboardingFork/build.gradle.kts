@@ -1,10 +1,15 @@
-version = "2.0.2" // Plugin version. Increment this to trigger an update
+version = "2.0.3" // Plugin version. Increment this to trigger an update
 description = "Add Method to do onboarding" // Plugin description that will be shown to user
 
 aliucord {
     // Changelog of your plugin
     changelog.set(
         """
+        # 2.0.3
+        * Fix channel browsing bug
+        * Fix not diminished channel bug
+        * Make send once channel follow update
+
         # 2.0.2
         * Fix scroll bug
 
