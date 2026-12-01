@@ -32,6 +32,7 @@ import com.aliucord.Http
 import com.aliucord.Utils
 import com.aliucord.views.Button
 import com.aliucord.fragments.SettingsPage
+import com.discord.stores.StoreStream
 import com.discord.utilities.color.ColorCompat
 
 import org.json.JSONArray
@@ -58,6 +59,7 @@ class ChannelsAndRoles(
 	private val channelFollowOverride = mutableMapOf<Long, Boolean>()
 
 	private var saving = false
+	private var currentTab = 0
 	private var browserDirty = true
 	private lateinit var saveButton: Button
 	
@@ -87,6 +89,8 @@ class ChannelsAndRoles(
 			return ColorCompat.getThemedColor(ctx, R.b.colorBackgroundPrimary)
 		}
 	}
+
+	private fun idleLabel() = if (currentTab == 0) "Save Changes" else "Save Channels"
 
 	private var baseCol = 0
 	private var dimCol = 0
@@ -122,7 +126,7 @@ class ChannelsAndRoles(
 		view.setImageBitmap(scaled)
 	}
 
-    fun saveChannelSettings(guildId: Long, updatedFlags: Map<Long, Int>) {
+    fun saveChannelSettings(guildId: Long, updatedFlags: Map<Long, Int>, onDone: (Boolean) -> Unit = {}) {
         if (updatedFlags.isEmpty()) return
         val overrides = mutableMapOf<String, Map<String, Any>>()
         updatedFlags.forEach { (channelId, flags) ->
@@ -135,13 +139,16 @@ class ChannelsAndRoles(
         )
 
         kotlin.concurrent.thread {
-            try {
+            val ok = try {
                 val req = Http.Request.newDiscordRNRequest("/users/@me/guilds/settings", "PATCH")
                 req.executeWithJson(body).assertOk()
+                true
             } catch (e: Exception) {
                 fof.logger.error("saveChannelSettings", e)
                 Utils.showToast("Failed to save channel settings: ${e.message}", false)
+                false
             }
+            main.post { onDone(ok) }
         }
     }
 
@@ -153,9 +160,47 @@ class ChannelsAndRoles(
 	
 	// Refered from ChannelBrowser by l6t9
 	private fun onChannelFollowChanged(ids: List<Long>, enabled: Boolean) {
-		val flags = if (enabled) 4096 else 0
-		ids.forEach { channelFlagsMap[it] = flags }
-		saveChannelSettings(guildId.toLongOrNull() ?: return, ids.associateWith { flags })
+		ids.forEach { channelFollowOverride[it] = enabled }
+	}
+
+	private fun loadChannelFlags() {
+		runCatching {
+			val gs = StoreStream.getUserGuildSettings().guildSettings[guildId.toLong()] ?: return
+			channels.forEach { ch ->
+				val id = chId(ch)
+				gs.getChannelOverride(id)?.flags?.let { channelFlagsMap[id] = it }
+			}
+		}
+	}
+
+	private fun submitChannels() {
+		if (saving) return
+		val gid = guildId.toLongOrNull() ?: return
+		val batch = channelFollowOverride.toMap()
+		if (batch.isEmpty()) {
+			Utils.showToast("No changes to save", false)
+			return
+		}
+
+		saving = true
+		saveButton.isEnabled = false
+		saveButton.text = "Saving..."
+
+		saveChannelSettings(gid, batch.mapValues { if (it.value) 4096 else 0 }) { ok ->
+			saving = false
+			saveButton.isEnabled = true
+			saveButton.text = idleLabel()
+			if (!ok) return@saveChannelSettings
+
+			val hidden = fof.hiddenChannels.toMutableSet()
+			batch.forEach { (id, on) ->
+				channelFlagsMap[id] = if (on) 4096 else 0
+				if (on) hidden.remove(id) else hidden.add(id)
+				if (channelFollowOverride[id] == on) channelFollowOverride.remove(id)
+			}
+			fof.updateHiddenChannels(hidden)
+			Utils.showToast("Channel settings saved", false)
+		}
 	}
 	
 	override fun onViewBound(view: View) {
@@ -179,6 +224,8 @@ class ChannelsAndRoles(
 		val normalColor = baseCol
 		val mutedCol = dimCol
 		val brand = accentCol
+
+		loadChannelFlags()
 
 		val mainContent = LinearLayout(ctx).apply {
 			orientation = LinearLayout.VERTICAL
@@ -246,7 +293,7 @@ class ChannelsAndRoles(
 
 		saveButton = Button(ctx).apply {
 			text = "Save Changes"
-			setOnClickListener { submitOnboarding() }
+			setOnClickListener { if (currentTab == 0) submitOnboarding() else submitChannels() }
 		}
 
 		buildOnboarding(ctx, onboardingList)
@@ -261,7 +308,9 @@ class ChannelsAndRoles(
 		selectTab = { idx ->
 			onboardingList.visibility = if (idx == 0) View.VISIBLE else View.GONE
 			browserList.visibility = if (idx == 1) View.VISIBLE else View.GONE
-			saveButton.visibility = if (idx == 0 && questions.isNotEmpty()) View.VISIBLE else View.GONE
+			currentTab = idx
+			saveButton.text = idleLabel()
+			saveButton.visibility = if (idx == 1 || questions.isNotEmpty()) View.VISIBLE else View.GONE
 			tabTexts.forEachIndexed { i, t -> t.setTextColor(if (i == idx) normalColor else mutedCol) }
 			tabIndicators.forEachIndexed { i, v -> v.setBackgroundColor(if (i == idx) brand else Color.TRANSPARENT) }
 			if (idx == 1 && browserDirty) buildBrowser(ctx, browserList)
@@ -327,9 +376,9 @@ class ChannelsAndRoles(
 			saveButton.isEnabled = true
 			if (ok) {
 				saveButton.text = "Saved!"
-				main.postDelayed({ if (!saving) saveButton.text = "Save Changes" }, 1500)
+				main.postDelayed({ if (!saving) saveButton.text = idleLabel() }, 1500)
 			} else {
-				saveButton.text = "Save Changes"
+				saveButton.text = idleLabel()
 			}
 		}
 	}
@@ -497,23 +546,8 @@ class ChannelsAndRoles(
 	private fun isChannelFollowed(ch: JSONObject): Boolean {
 		val id = chId(ch)
 		channelFollowOverride[id]?.let { return it }
-		if (ch.optBoolean("is_opted_in", false) || ch.optBoolean("is_default", false)) return true
-
-		val idStr = id.toString()
-		for (q in questions) {
-			val sel = onboardingSelectionMap[q.optString("id")] ?: continue
-			if (sel.isEmpty()) continue
-			val opts = q.optJSONArray("options") ?: continue
-			for (i in 0 until opts.length()) {
-				val opt = opts.getJSONObject(i)
-				if (opt.optString("id") !in sel) continue
-				val cids = opt.optJSONArray("channel_ids") ?: continue
-				for (j in 0 until cids.length()) {
-					if (cids.optString(j) == idStr) return true
-				}
-			}
-		}
-		return false
+		if (id in fof.hiddenChannels) return false
+		return channelFlagsMap[id]?.let { (it and 4096) != 0 } ?: true
 	}
 
 	private fun buildBrowser(ctx: Context, container: LinearLayout) {
