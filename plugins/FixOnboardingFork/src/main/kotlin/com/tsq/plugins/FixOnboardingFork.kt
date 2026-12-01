@@ -31,6 +31,9 @@ import com.discord.restapi.RestAPIParams
 import com.discord.stores.StoreStream
 import com.discord.utilities.rest.RestAPI
 import com.discord.views.CheckedSetting
+import com.discord.api.channel.Channel
+import com.discord.utilities.mg_recycler.MGRecyclerAdapterSimple
+import com.discord.widgets.channels.list.WidgetChannelsListAdapter
 import com.discord.widgets.guilds.contextmenu.GuildContextMenuViewModel
 import com.discord.widgets.guilds.contextmenu.WidgetGuildContextMenu
 import com.discord.widgets.guilds.profile.WidgetGuildProfileSheet
@@ -61,6 +64,32 @@ class FixOnboardingFork: Plugin() {
 	internal var multiSelectionFlags: BooleanArray? = null
 
 	@Volatile private var openingChannelsAndRoles = false
+
+	@Volatile var hiddenChannels: Set<Long> = emptySet()
+		private set
+
+	private val idHolders = HashMap<Class<*>, java.lang.reflect.Field?>()
+	private val channelIdField by lazy { Channel::class.java.getDeclaredField("id").apply { isAccessible = true } }
+
+	private fun loadHiddenChannels() {
+		hiddenChannels = runCatching {
+			(settings.getObject("hidden_channels", mutableListOf<String>()) as List<*>)
+				.mapNotNull { it.toString().toLongOrNull() }.toSet()
+		}.getOrDefault(emptySet())
+	}
+
+	internal fun updateHiddenChannels(ids: Set<Long>) {
+		hiddenChannels = ids
+		settings.setObject("hidden_channels", ids.map { it.toString() })
+	}
+
+	private fun channelIdOf(item: Any?): Long? {
+		if (item == null) return null
+		val holder = idHolders.getOrPut(item.javaClass) {
+			item.javaClass.declaredFields.firstOrNull { it.type == Channel::class.java }?.apply { isAccessible = true }
+		} ?: return null
+		return runCatching { channelIdField.getLong(holder.get(item)) }.getOrNull()
+	}
 	
 	init { 
 		settingsTab = SettingsTab(PSettings::class.java, SettingsTab.Type.PAGE).withArgs(settings)
@@ -160,6 +189,18 @@ class FixOnboardingFork: Plugin() {
         })
 	
 		
+		loadHiddenChannels()
+		try {
+			val setData = MGRecyclerAdapterSimple::class.java.getDeclaredMethod("setData", List::class.java)
+			patcher.patch(setData, PreHook { param ->
+				if (param.thisObject !is WidgetChannelsListAdapter || hiddenChannels.isEmpty()) return@PreHook
+				val rows = param.args[0] as? List<*> ?: return@PreHook
+				param.args[0] = rows.filter { channelIdOf(it) !in hiddenChannels }
+			})
+		} catch (e: Exception) {
+			logger.error("hideChannels", e)
+		}
+
 		if (chChMode) {
 			try {
 				patcher.patch(
